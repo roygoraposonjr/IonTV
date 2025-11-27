@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Browse Videos</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link href="https://cdn.jsdelivr.net/npm/tailwindcss@2.2.19/dist/tailwind.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-900 min-h-screen text-white">
+<div class="container mx-auto py-10 px-4">
+    <h1 class="text-3xl font-bold mb-8 text-center tracking-tight">🎬 StreamBox</h1>
+    <div class="flex flex-col md:flex-row md:items-end md:justify-between mb-10 gap-4">
+        <div class="flex flex-col md:flex-row md:items-center gap-4 w-full md:w-auto">
+            <label for="videoSelect" class="text-lg font-medium">Select a video:</label>
+            <select id="videoSelect" class="rounded bg-gray-800 border border-gray-700 px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-blue-500"></select>
+            <label for="resolutionSelect" class="text-lg font-medium">Resolution:</label>
+            <select id="resolutionSelect" class="rounded bg-gray-800 border border-gray-700 px-4 py-2 text-white focus:outline-none focus:ring-2 focus:ring-green-500">
+                <option value="auto">Auto</option>
+                <option value="1080">1080p</option>
+                <option value="720">720p</option>
+                <option value="480">480p</option>
+                <option value="360">360p</option>
+            </select>
+            <button onclick="loadVideo()" class="ml-0 md:ml-4 px-6 py-2 rounded bg-blue-600 hover:bg-blue-700 font-semibold transition">View</button>
+        </div>
+    </div>
+    <div id="playerContainer" class="flex flex-col md:flex-row gap-8 items-center justify-center"></div>
+</div>
+<script>
+    async function fetchVideos() {
+        const res = await fetch('/videos');
+        const videos = await res.json();
+        const select = document.getElementById('videoSelect');
+        select.innerHTML = '';
+        if (videos.length === 0) {
+            select.innerHTML = '<option>No videos found</option>';
+            return;
+        }
+        videos.forEach(v => {
+            const opt = document.createElement('option');
+            opt.value = v;
+            opt.textContent = v;
+            select.appendChild(opt);
+        });
+    }
+    function loadVideo() {
+        const videoName = document.getElementById('videoSelect').value;
+        const resolution = document.getElementById('resolutionSelect').value;
+        const playerContainer = document.getElementById('playerContainer');
+        // Only one player: DASH for auto, HLS for manual
+        if (resolution === 'auto') {
+            playerContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center">
+                    <h3 class="text-xl font-semibold mb-2">DASH Player (Auto)</h3>
+                    <video id="dashPlayer" controls class="rounded shadow-lg w-full max-w-xl bg-black"></video>
+                </div>
+            `;
+            let dashUrl = `/static/dash/${videoName}/index.mpd`;
+            const dashPlayer = document.getElementById('dashPlayer');
+            if (window.dashjs) {
+                const dash = dashjs.MediaPlayer().create();
+                dash.initialize(dashPlayer, dashUrl, false);
+            } else {
+                dashPlayer.src = dashUrl;
+            }
+        } else {
+            playerContainer.innerHTML = `
+                <div class="w-full flex flex-col items-center">
+                    <h3 class="text-xl font-semibold mb-2">HLS Player (${resolution}p)</h3>
+                    <video id="hlsPlayer" controls class="rounded shadow-lg w-full max-w-xl bg-black"></video>
+                </div>
+            `;
+            let hlsUrl = `/static/hls/${videoName}/${resolution}p.m3u8`;
+            const hlsPlayer = document.getElementById('hlsPlayer');
+            if (Hls.isSupported()) {
+                const hls = new Hls();
+                hls.loadSource(hlsUrl);
+                hls.attachMedia(hlsPlayer);
+            } else if (hlsPlayer.canPlayType('application/vnd.apple.mpegurl')) {
+                hlsPlayer.src = hlsUrl;
+            }
+        }
+    }
+    fetchVideos();
+</script>
+<!-- HLS.js -->
+<script src="https://cdn.jsdelivr.net/npm/hls.js@latest"></script>
+<!-- dash.js -->
+<script src="https://cdn.dashjs.org/latest/dash.all.min.js"></script>
+</body>
+</html>
